@@ -6,6 +6,8 @@ async function iniciar() {
     if (!sesion) {
         return;
     }
+    // Pantalla de carga de Bear Wings mientras llegan los primeros datos
+    BearLoader.show();
     document.getElementById('nombre-usuario').textContent = sesion.nombre;
     document.getElementById('btn-salir').addEventListener('click', () => {
         if (intervaloPolling) {
@@ -16,7 +18,11 @@ async function iniciar() {
     document.getElementById('btn-actualizar').addEventListener('click', () =>
         conBotonCargando(document.getElementById('btn-actualizar'), cargarTickets));
 
-    await cargarTickets();
+    try {
+        await cargarTickets();
+    } finally {
+        BearLoader.hide();
+    }
     intervaloPolling = setInterval(cargarTickets, 8000);
 }
 
