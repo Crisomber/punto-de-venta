@@ -18,7 +18,7 @@
   --bl-glow: transparent;        /* halo suave detrás del logo (solo en modo oscuro) */
   --bl-track: #f3e6dc;           /* fondo de la barra */
   --bl-label: var(--bl-brown);   /* color de "Cargando..." */
-  --bl-scale: 1.15;              /* tamaño del logo (1 = 319×341 px) */
+  --bl-scale: 0.85;              /* tamaño del logo (1 = 319×341 px) */
 
   position: fixed;
   inset: 0;
@@ -40,7 +40,7 @@
 }
 
 @media (max-width: 600px) {
-  .bear-loader { --bl-scale: 0.8; }
+  .bear-loader { --bl-scale: 0.65; }
 }
 
 /* Modo oscuro: se activa con la clase "oscuro" en <html> (la misma que usa el punto de venta)
