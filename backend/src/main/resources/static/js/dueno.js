@@ -8,6 +8,8 @@ async function iniciar() {
     if (!sesion) {
         return;
     }
+    // Pantalla de carga de Bear Wings mientras llegan los primeros datos
+    BearLoader.show();
     document.getElementById('nombre-usuario').textContent = sesion.nombre;
     document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
 
@@ -30,7 +32,11 @@ async function iniciar() {
         conBotonCargando(document.getElementById('btn-consultar-reporte'), cargarReportes));
 
     actualizarVisibilidadEstacion();
-    await mostrarPestana('mesas');
+    try {
+        await mostrarPestana('mesas');
+    } finally {
+        BearLoader.hide();
+    }
 }
 
 function mostrarPestana(nombre) {

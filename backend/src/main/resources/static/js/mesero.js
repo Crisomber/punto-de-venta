@@ -11,6 +11,8 @@ async function iniciar() {
     if (!sesion) {
         return;
     }
+    // Pantalla de carga de Bear Wings mientras llegan los primeros datos
+    BearLoader.show();
     document.getElementById('nombre-usuario').textContent = sesion.nombre;
     document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
     document.getElementById('btn-volver').addEventListener('click', mostrarVistaMesas);
@@ -24,17 +26,21 @@ async function iniciar() {
     document.getElementById('btn-cerrar').addEventListener('click', () =>
         conBotonCargando(document.getElementById('btn-cerrar'), cerrarCuenta));
 
-    const [listaCategorias, listaPlatillos, listaModificadores] = await Promise.all([
-        apiGet('/api/categorias'),
-        apiGet('/api/platillos'),
-        apiGet('/api/modificadores'),
-    ]);
-    categorias = listaCategorias;
-    platillos = listaPlatillos.filter((p) => p.activo);
-    nombreModificadorPorId = Object.fromEntries(listaModificadores.map((m) => [m.id, m.nombre]));
-    categoriaActiva = categorias.length ? categorias[0].id : null;
-    renderTabsCategoriasOrden();
-    await mostrarVistaMesas();
+    try {
+        const [listaCategorias, listaPlatillos, listaModificadores] = await Promise.all([
+            apiGet('/api/categorias'),
+            apiGet('/api/platillos'),
+            apiGet('/api/modificadores'),
+        ]);
+        categorias = listaCategorias;
+        platillos = listaPlatillos.filter((p) => p.activo);
+        nombreModificadorPorId = Object.fromEntries(listaModificadores.map((m) => [m.id, m.nombre]));
+        categoriaActiva = categorias.length ? categorias[0].id : null;
+        renderTabsCategoriasOrden();
+        await mostrarVistaMesas();
+    } finally {
+        BearLoader.hide();
+    }
 }
 
 // --- Navegacion del menu para agregar platillos (misma idea que la "Nueva
