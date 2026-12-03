@@ -1,0 +1,1 @@
+ALTER TABLE platillo ADD COLUMN imagen_url VARCHAR(500);

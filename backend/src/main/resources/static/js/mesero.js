@@ -75,6 +75,15 @@ function renderGridPlatillosOrden() {
             tarjeta.type = 'button';
         }
 
+        if (platillo.imagenUrl) {
+            const imagen = document.createElement('img');
+            imagen.className = 'tarjeta-platillo-imagen';
+            imagen.src = platillo.imagenUrl;
+            imagen.alt = '';
+            imagen.loading = 'lazy';
+            tarjeta.appendChild(imagen);
+        }
+
         const nombre = document.createElement('p');
         nombre.className = 'nombre';
         nombre.textContent = platillo.nombre;

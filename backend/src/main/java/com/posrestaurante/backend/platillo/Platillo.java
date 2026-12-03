@@ -34,6 +34,8 @@ public class Platillo {
 
     private String descripcion;
 
+    private String imagenUrl;
+
     private BigDecimal precio;
 
     @ManyToOne(fetch = FetchType.LAZY)
