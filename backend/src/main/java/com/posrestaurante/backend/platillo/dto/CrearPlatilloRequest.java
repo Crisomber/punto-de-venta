@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-public record CrearPlatilloRequest(String nombre, String descripcion, BigDecimal precio, UUID categoriaId,
-                                    Estacion estacion, Set<UUID> modificadorIds, List<VarianteRequest> variantes) {
+public record CrearPlatilloRequest(String nombre, String descripcion, String imagenUrl, BigDecimal precio,
+                                    UUID categoriaId, Estacion estacion, Set<UUID> modificadorIds,
+                                    List<VarianteRequest> variantes) {
 }

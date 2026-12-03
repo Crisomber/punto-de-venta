@@ -90,6 +90,7 @@ public class PlatilloController {
         Platillo platillo = new Platillo();
         platillo.setNombre(request.nombre());
         platillo.setDescripcion(request.descripcion());
+        platillo.setImagenUrl(normalizarImagenUrl(request.imagenUrl()));
         platillo.setPrecio(tieneVariantes ? null : request.precio());
         platillo.setCategoria(categoria);
         platillo.setEstacion(request.estacion());
@@ -134,6 +135,9 @@ public class PlatilloController {
         }
         if (request.descripcion() != null) {
             platillo.setDescripcion(request.descripcion());
+        }
+        if (request.imagenUrl() != null) {
+            platillo.setImagenUrl(normalizarImagenUrl(request.imagenUrl()));
         }
         if (request.categoriaId() != null) {
             Categoria categoria = categoriaRepository.findById(request.categoriaId())
@@ -189,6 +193,10 @@ public class PlatilloController {
         return toResponse(platillo);
     }
 
+    private String normalizarImagenUrl(String imagenUrl) {
+        return (imagenUrl == null || imagenUrl.isBlank()) ? null : imagenUrl.trim();
+    }
+
     private void validarPrecio(BigDecimal precio) {
         if (precio.compareTo(BigDecimal.ZERO) <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "precio debe ser positivo");
@@ -234,8 +242,9 @@ public class PlatilloController {
                 .map(v -> new VarianteResponse(v.getId(), v.getNombre(), v.getPrecio()))
                 .collect(Collectors.toCollection(ArrayList::new));
         return new PlatilloResponse(platillo.getId(), platillo.getNombre(), platillo.getDescripcion(),
-                platillo.getPrecio(), platillo.getCategoria().getId(), platillo.getCategoria().getNombre(),
-                platillo.getEstacion(), modificadorIds, platillo.isActivo(), variantes);
+                platillo.getImagenUrl(), platillo.getPrecio(), platillo.getCategoria().getId(),
+                platillo.getCategoria().getNombre(), platillo.getEstacion(), modificadorIds, platillo.isActivo(),
+                variantes);
     }
 
 }

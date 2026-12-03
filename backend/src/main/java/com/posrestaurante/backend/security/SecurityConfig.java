@@ -23,7 +23,7 @@ public class SecurityConfig {
                         // no reproduce este segundo dispatch, asi que ninguna prueba de integracion lo detecta —
                         // solo aparece contra un servidor real.
                         .requestMatchers("/actuator/health", "/api/auth/login/**", "/api/auth/staff",
-                                "/", "/*.html", "/css/**", "/js/**", "/error").permitAll()
+                                "/", "/*.html", "/css/**", "/js/**", "/img/**", "/error").permitAll()
                         .requestMatchers("/api/usuarios/**").hasRole("DUENO")
                         .requestMatchers(HttpMethod.GET, "/api/mesas/**").authenticated()
                         .requestMatchers("/api/mesas/**").hasRole("DUENO")

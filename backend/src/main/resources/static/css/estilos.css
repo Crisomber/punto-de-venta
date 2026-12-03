@@ -634,6 +634,24 @@ button.tarjeta-platillo {
     cursor: pointer;
 }
 
+.tarjeta-platillo-imagen {
+    width: calc(100% + 32px);
+    margin: -16px -16px 0 -16px;
+    height: 110px;
+    object-fit: cover;
+    display: block;
+    border-radius: 12px 12px 0 0;
+    background: var(--color-fondo-tabs, rgba(0, 0, 0, 0.08));
+}
+
+.miniatura-platillo {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
 .kpi-etiqueta {
     margin: 0 0 4px;
     font-size: 12px;

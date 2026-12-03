@@ -221,12 +221,26 @@ function renderPlatillos(platillos) {
         const li = document.createElement('li');
         li.className = 'fila-lista';
 
+        const info = document.createElement('div');
+        info.style.display = 'flex';
+        info.style.alignItems = 'center';
+        info.style.gap = '10px';
+
+        if (platillo.imagenUrl) {
+            const miniatura = document.createElement('img');
+            miniatura.src = platillo.imagenUrl;
+            miniatura.alt = '';
+            miniatura.className = 'miniatura-platillo';
+            info.appendChild(miniatura);
+        }
+
         const precioTexto = platillo.variantes.length
             ? platillo.variantes.map((v) => v.nombre + ' $' + v.precio).join(' / ')
             : '$' + platillo.precio;
         const texto = document.createElement('span');
         texto.textContent = platillo.nombre + ' — ' + precioTexto + ' — ' + platillo.categoriaNombre +
             ' — ' + platillo.estacion;
+        info.appendChild(texto);
 
         const acciones = document.createElement('div');
         acciones.style.display = 'flex';
@@ -250,7 +264,7 @@ function renderPlatillos(platillos) {
         acciones.appendChild(btnEditar);
         acciones.appendChild(btnActivo);
 
-        li.appendChild(texto);
+        li.appendChild(info);
         li.appendChild(acciones);
         lista.appendChild(li);
     }
@@ -265,6 +279,7 @@ function cargarPlatilloEnFormulario(platillo) {
     document.getElementById('platillo-nombre').value = platillo.nombre;
     document.getElementById('platillo-categoria').value = platillo.categoriaId;
     document.getElementById('platillo-estacion').value = platillo.estacion;
+    document.getElementById('platillo-imagen-url').value = platillo.imagenUrl || '';
     renderCheckboxesModificadores([...platillo.modificadorIds]);
 
     document.getElementById('filas-variantes').innerHTML = '';
@@ -349,6 +364,7 @@ async function guardarPlatillo(evento) {
         nombre: document.getElementById('platillo-nombre').value,
         categoriaId: document.getElementById('platillo-categoria').value,
         estacion: document.getElementById('platillo-estacion').value,
+        imagenUrl: document.getElementById('platillo-imagen-url').value.trim(),
         modificadorIds: [...document.querySelectorAll('#checkboxes-mod-platillo input:checked')]
             .map((c) => c.value),
     };
