@@ -86,6 +86,37 @@
         </div>
     </div>
 </div>
+
+<div id="modal-platillo" class="modal-overlay oculto">
+    <div class="modal-caja">
+        <button type="button" class="modal-cerrar" id="modal-platillo-cerrar" aria-label="Cerrar">×</button>
+        <img id="modal-platillo-imagen" class="modal-platillo-imagen oculto" alt="">
+        <h3 id="modal-platillo-nombre"></h3>
+
+        <div class="modal-seccion oculto" id="modal-seccion-variantes">
+            <label>Variante</label>
+            <div class="variantes-pills" id="modal-variantes-pills"></div>
+        </div>
+
+        <div class="modal-seccion oculto" id="modal-seccion-modificadores">
+            <label>Modificadores</label>
+            <div class="modificadores-chips" id="modal-modificadores-chips"></div>
+        </div>
+
+        <div class="modal-seccion modal-cantidad">
+            <label>Cantidad</label>
+            <div class="item-acciones">
+                <button type="button" class="boton-mini" id="modal-cantidad-menos">−</button>
+                <span id="modal-cantidad-valor">1</span>
+                <button type="button" class="boton-mini" id="modal-cantidad-mas">+</button>
+            </div>
+        </div>
+
+        <p class="error" id="modal-platillo-error"></p>
+        <button type="button" class="boton-primario" id="modal-platillo-agregar" style="width:100%">Agregar</button>
+    </div>
+</div>
+
 <script src="js/bear-loader.js"></script>
 <script src="js/api.js"></script>
 <script src="js/mesero.js"></script>

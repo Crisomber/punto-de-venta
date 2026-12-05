@@ -894,3 +894,89 @@ button.tarjeta-platillo {
     border-radius: 999px;
     border: 2px solid var(--color-fondo-tabs);
 }
+
+/* Modal flotante para elegir variante/modificadores/cantidad de un platillo
+   antes de mandarlo a "Por agregar" (mesero). Mientras esta abierto, el
+   platillo todavia no existe como linea: solo se crea al tocar "Agregar"
+   dentro del modal. */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 200;
+}
+
+.modal-caja {
+    background: var(--color-superficie);
+    border-radius: 16px;
+    padding: 24px;
+    width: 100%;
+    max-width: 420px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    position: relative;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+
+.modal-cerrar {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: none;
+    border: none;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--color-texto-muted);
+    cursor: pointer;
+    padding: 4px;
+}
+
+.modal-caja h3 {
+    margin: 0 28px 16px 0;
+    font-size: 19px;
+}
+
+.modal-platillo-imagen {
+    width: 100%;
+    height: 140px;
+    object-fit: cover;
+    border-radius: 12px;
+    margin-bottom: 16px;
+    display: block;
+}
+
+.modal-seccion {
+    margin-bottom: 18px;
+}
+
+.modal-seccion label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    margin-bottom: 8px;
+}
+
+.modal-seccion .variantes-pills button {
+    cursor: pointer;
+}
+
+.modal-seccion .variantes-pills button.seleccionada {
+    background: var(--color-acento);
+    color: var(--color-acento-texto);
+}
+
+.modal-cantidad .item-acciones {
+    justify-content: flex-start;
+}
+
+.modal-cantidad span {
+    min-width: 24px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 16px;
+}

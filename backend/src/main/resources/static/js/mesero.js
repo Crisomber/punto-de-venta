@@ -6,6 +6,12 @@ let categoriaActiva = null;
 let ordenActualId = null;
 let pendiente = [];
 
+// --- Modal de personalizacion: mientras esta abierto, el platillo todavia
+// no es una linea real. Solo se crea (o se actualiza, si se abrio para
+// editar una linea existente) al tocar "Agregar" dentro del modal. ---
+let modalEstado = null;
+let modalLineaEditando = null;
+
 async function iniciar() {
     sesion = requerirSesion('MESERO');
     if (!sesion) {
@@ -25,6 +31,16 @@ async function iniciar() {
         conBotonCargando(document.getElementById('btn-enviar'), enviarOrden));
     document.getElementById('btn-cerrar').addEventListener('click', () =>
         conBotonCargando(document.getElementById('btn-cerrar'), cerrarCuenta));
+
+    document.getElementById('modal-platillo-cerrar').addEventListener('click', cerrarModal);
+    document.getElementById('modal-platillo').addEventListener('click', (evento) => {
+        if (evento.target.id === 'modal-platillo') {
+            cerrarModal();
+        }
+    });
+    document.getElementById('modal-cantidad-menos').addEventListener('click', () => cambiarCantidadModal(-1));
+    document.getElementById('modal-cantidad-mas').addEventListener('click', () => cambiarCantidadModal(1));
+    document.getElementById('modal-platillo-agregar').addEventListener('click', confirmarModal);
 
     try {
         const [listaCategorias, listaPlatillos, listaModificadores] = await Promise.all([
@@ -75,11 +91,10 @@ function renderGridPlatillosOrden() {
 
     for (const platillo of visibles) {
         const tieneVariantes = platillo.variantes.length > 0;
-        const tarjeta = document.createElement(tieneVariantes ? 'div' : 'button');
+        const tarjeta = document.createElement('button');
+        tarjeta.type = 'button';
         tarjeta.className = 'tarjeta-platillo';
-        if (!tieneVariantes) {
-            tarjeta.type = 'button';
-        }
+        tarjeta.addEventListener('click', () => abrirModal(platillo));
 
         if (platillo.imagenUrl) {
             const imagen = document.createElement('img');
@@ -95,24 +110,11 @@ function renderGridPlatillosOrden() {
         nombre.textContent = platillo.nombre;
         tarjeta.appendChild(nombre);
 
-        if (tieneVariantes) {
-            const pills = document.createElement('div');
-            pills.className = 'variantes-pills';
-            for (const variante of platillo.variantes) {
-                const boton = document.createElement('button');
-                boton.type = 'button';
-                boton.textContent = variante.nombre + ' $' + variante.precio;
-                boton.addEventListener('click', () => agregarAPendiente(platillo, variante));
-                pills.appendChild(boton);
-            }
-            tarjeta.appendChild(pills);
-        } else {
-            const precio = document.createElement('p');
-            precio.className = 'precio';
-            precio.textContent = '$' + platillo.precio;
-            tarjeta.appendChild(precio);
-            tarjeta.addEventListener('click', () => agregarAPendiente(platillo, null));
-        }
+        const precio = document.createElement('p');
+        precio.className = 'precio';
+        precio.textContent = tieneVariantes ? 'Ver opciones' : '$' + platillo.precio;
+        tarjeta.appendChild(precio);
+
         grid.appendChild(tarjeta);
     }
     if (visibles.length === 0) {
@@ -120,33 +122,130 @@ function renderGridPlatillosOrden() {
     }
 }
 
-// --- Pedido pendiente: lo que el mesero fue tocando y todavia no se manda
-// a la orden real. Aqui tambien se eligen los modificadores (salsas, etc.)
-// y la cantidad, antes de confirmar con "Agregar a la orden". ---
-function agregarAPendiente(platillo, variante) {
-    const varianteId = variante ? variante.id : null;
-    const existente = pendiente.find((l) => l.platilloId === platillo.id && l.varianteId === varianteId);
-    if (existente) {
-        existente.cantidad += 1;
+// --- Modal de personalizacion: se abre al tocar un platillo (o una linea
+// ya puesta en "Por agregar", para editarla) y es el unico lugar donde se
+// elige variante/modificadores/cantidad. Nada se agrega hasta "Agregar". ---
+function abrirModal(platillo, lineaExistente = null) {
+    modalLineaEditando = lineaExistente;
+    modalEstado = {
+        platillo,
+        varianteId: lineaExistente ? lineaExistente.varianteId : (platillo.variantes[0]?.id ?? null),
+        modificadoresSeleccionados: lineaExistente
+            ? new Set(lineaExistente.modificadoresSeleccionados)
+            : new Set(),
+        cantidad: lineaExistente ? lineaExistente.cantidad : 1,
+    };
+    document.getElementById('modal-platillo-error').textContent = '';
+    document.getElementById('modal-platillo-nombre').textContent = platillo.nombre;
+
+    const imagen = document.getElementById('modal-platillo-imagen');
+    if (platillo.imagenUrl) {
+        imagen.src = platillo.imagenUrl;
+        imagen.classList.remove('oculto');
     } else {
-        pendiente.push({
-            platilloId: platillo.id,
-            nombre: platillo.nombre,
-            varianteId,
-            varianteNombre: variante ? variante.nombre : null,
-            modificadorIds: platillo.modificadorIds,
-            modificadoresSeleccionados: new Set(),
-            cantidad: 1,
-        });
+        imagen.classList.add('oculto');
     }
-    renderPendiente();
+
+    renderModalVariantes();
+    renderModalModificadores();
+    renderModalCantidad();
+
+    document.getElementById('modal-platillo').classList.remove('oculto');
 }
 
-function cambiarCantidadPendiente(linea, delta) {
-    linea.cantidad += delta;
-    if (linea.cantidad <= 0) {
-        pendiente = pendiente.filter((l) => l !== linea);
+function cerrarModal() {
+    document.getElementById('modal-platillo').classList.add('oculto');
+    modalEstado = null;
+    modalLineaEditando = null;
+}
+
+function renderModalVariantes() {
+    const seccion = document.getElementById('modal-seccion-variantes');
+    const contenedor = document.getElementById('modal-variantes-pills');
+    contenedor.innerHTML = '';
+    const variantes = modalEstado.platillo.variantes;
+    seccion.classList.toggle('oculto', variantes.length === 0);
+    for (const variante of variantes) {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.textContent = variante.nombre + ' $' + variante.precio;
+        boton.className = variante.id === modalEstado.varianteId ? 'seleccionada' : '';
+        boton.addEventListener('click', () => {
+            modalEstado.varianteId = variante.id;
+            renderModalVariantes();
+        });
+        contenedor.appendChild(boton);
     }
+}
+
+function renderModalModificadores() {
+    const seccion = document.getElementById('modal-seccion-modificadores');
+    const contenedor = document.getElementById('modal-modificadores-chips');
+    contenedor.innerHTML = '';
+    const modificadorIds = modalEstado.platillo.modificadorIds;
+    seccion.classList.toggle('oculto', modificadorIds.length === 0);
+    for (const modificadorId of modificadorIds) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        const activa = modalEstado.modificadoresSeleccionados.has(modificadorId);
+        chip.className = 'chip-modificador' + (activa ? ' activa' : '');
+        chip.textContent = nombreModificadorPorId[modificadorId] || '?';
+        chip.addEventListener('click', () => {
+            if (modalEstado.modificadoresSeleccionados.has(modificadorId)) {
+                modalEstado.modificadoresSeleccionados.delete(modificadorId);
+            } else {
+                modalEstado.modificadoresSeleccionados.add(modificadorId);
+            }
+            renderModalModificadores();
+        });
+        contenedor.appendChild(chip);
+    }
+}
+
+function renderModalCantidad() {
+    document.getElementById('modal-cantidad-valor').textContent = modalEstado.cantidad;
+}
+
+function cambiarCantidadModal(delta) {
+    modalEstado.cantidad = Math.max(1, modalEstado.cantidad + delta);
+    renderModalCantidad();
+}
+
+function confirmarModal() {
+    const error = document.getElementById('modal-platillo-error');
+    const platillo = modalEstado.platillo;
+    if (platillo.variantes.length > 0 && !modalEstado.varianteId) {
+        error.textContent = 'Elige una variante.';
+        return;
+    }
+    const variante = platillo.variantes.find((v) => v.id === modalEstado.varianteId) || null;
+
+    const linea = {
+        platilloId: platillo.id,
+        nombre: platillo.nombre,
+        varianteId: modalEstado.varianteId,
+        varianteNombre: variante ? variante.nombre : null,
+        modificadorIds: platillo.modificadorIds,
+        modificadoresSeleccionados: new Set(modalEstado.modificadoresSeleccionados),
+        cantidad: modalEstado.cantidad,
+    };
+
+    if (modalLineaEditando) {
+        const indice = pendiente.indexOf(modalLineaEditando);
+        pendiente[indice] = linea;
+    } else {
+        pendiente.push(linea);
+    }
+    renderPendiente();
+    cerrarModal();
+}
+
+// --- Pedido pendiente: lo que el mesero fue configurando en el modal y
+// todavia no se manda a la orden real (se confirma con "Agregar a la
+// orden"). Aqui solo se ve el resumen; para cambiar algo se reabre el
+// modal con "Editar". ---
+function quitarDePendiente(linea) {
+    pendiente = pendiente.filter((l) => l !== linea);
     renderPendiente();
 }
 
@@ -159,26 +258,18 @@ function renderPendiente() {
 
         const info = document.createElement('div');
         const nombre = document.createElement('span');
-        nombre.textContent = linea.nombre + (linea.varianteNombre ? ' (' + linea.varianteNombre + ')' : '');
+        nombre.textContent = linea.cantidad + 'x ' + linea.nombre +
+            (linea.varianteNombre ? ' (' + linea.varianteNombre + ')' : '');
         info.appendChild(nombre);
 
-        if (linea.modificadorIds.length) {
+        const nombresMods = [...linea.modificadoresSeleccionados].map((id) => nombreModificadorPorId[id] || '?');
+        if (nombresMods.length) {
             const chips = document.createElement('div');
             chips.className = 'modificadores-chips';
-            for (const modificadorId of linea.modificadorIds) {
-                const chip = document.createElement('button');
-                chip.type = 'button';
-                const activa = linea.modificadoresSeleccionados.has(modificadorId);
-                chip.className = 'chip-modificador' + (activa ? ' activa' : '');
-                chip.textContent = nombreModificadorPorId[modificadorId] || '?';
-                chip.addEventListener('click', () => {
-                    if (linea.modificadoresSeleccionados.has(modificadorId)) {
-                        linea.modificadoresSeleccionados.delete(modificadorId);
-                    } else {
-                        linea.modificadoresSeleccionados.add(modificadorId);
-                    }
-                    renderPendiente();
-                });
+            for (const nombreMod of nombresMods) {
+                const chip = document.createElement('span');
+                chip.className = 'chip-modificador activa';
+                chip.textContent = nombreMod;
                 chips.appendChild(chip);
             }
             info.appendChild(chips);
@@ -187,30 +278,30 @@ function renderPendiente() {
         const acciones = document.createElement('div');
         acciones.className = 'item-acciones';
 
-        const btnMenos = document.createElement('button');
-        btnMenos.type = 'button';
-        btnMenos.className = 'boton-mini';
-        btnMenos.textContent = '−';
-        btnMenos.addEventListener('click', () => cambiarCantidadPendiente(linea, -1));
+        const btnEditar = document.createElement('button');
+        btnEditar.type = 'button';
+        btnEditar.className = 'boton-mini';
+        btnEditar.textContent = 'Editar';
+        btnEditar.addEventListener('click', () => abrirModal(buscarPlatillo(linea.platilloId), linea));
 
-        const cantidad = document.createElement('span');
-        cantidad.textContent = linea.cantidad;
+        const btnQuitar = document.createElement('button');
+        btnQuitar.type = 'button';
+        btnQuitar.className = 'boton-mini';
+        btnQuitar.textContent = 'Quitar';
+        btnQuitar.addEventListener('click', () => quitarDePendiente(linea));
 
-        const btnMas = document.createElement('button');
-        btnMas.type = 'button';
-        btnMas.className = 'boton-mini';
-        btnMas.textContent = '+';
-        btnMas.addEventListener('click', () => cambiarCantidadPendiente(linea, 1));
-
-        acciones.appendChild(btnMenos);
-        acciones.appendChild(cantidad);
-        acciones.appendChild(btnMas);
+        acciones.appendChild(btnEditar);
+        acciones.appendChild(btnQuitar);
         li.appendChild(info);
         li.appendChild(acciones);
         lista.appendChild(li);
     }
     document.getElementById('pendiente-vacio').classList.toggle('oculto', pendiente.length > 0);
     document.getElementById('btn-agregar-a-orden').disabled = pendiente.length === 0;
+}
+
+function buscarPlatillo(platilloId) {
+    return platillos.find((p) => p.id === platilloId);
 }
 
 async function agregarPendienteAOrden() {
@@ -243,7 +334,10 @@ async function mostrarVistaMesas() {
     document.getElementById('vista-mesas').classList.remove('oculto');
     document.getElementById('error-mesas').textContent = '';
 
-    const [mesas, ordenes] = await Promise.all([apiGet('/api/mesas'), apiGet('/api/ordenes')]);
+    const [mesas, ordenes] = await Promise.all([
+        apiGet('/api/mesas'),
+        apiGet('/api/ordenes?estado=ABIERTA&estado=ENVIADA'),
+    ]);
     renderMesas(mesas, ordenes);
     renderParaLlevar(ordenes);
 }
