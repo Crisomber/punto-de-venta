@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,6 +24,9 @@ class ListarPlatillosControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     CategoriaRepository categoriaRepository;
+
+    @Autowired
+    VarianteRepository varianteRepository;
 
     @Autowired
     JwtService jwtService;
@@ -57,6 +61,44 @@ class ListarPlatillosControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.nombre == 'Tacos')]").exists())
                 .andExpect(jsonPath("$[?(@.nombre == 'Descontinuado' && @.activo == false)]").exists());
+    }
+
+    @Test
+    void eachPlatilloListsOnlyItsOwnVariantesInOrder() throws Exception {
+        Categoria categoria = new Categoria();
+        categoria.setNombre("Alitas prueba");
+        categoriaRepository.save(categoria);
+
+        Platillo alitas = conVariantes("Alitas de prueba", categoria);
+        Platillo boneless = conVariantes("Boneless de prueba", categoria);
+        unaVariante(alitas, "12 piezas", "160.00", 1);
+        unaVariante(boneless, "Media orden", "80.00", 0);
+        unaVariante(alitas, "6 piezas", "90.00", 0);
+
+        mockMvc.perform(get("/api/platillos").header("Authorization", "Bearer " + tokenFor(Rol.MESERO)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.nombre == 'Alitas de prueba')].variantes[0].nombre").value("6 piezas"))
+                .andExpect(jsonPath("$[?(@.nombre == 'Alitas de prueba')].variantes[1].nombre").value("12 piezas"))
+                .andExpect(jsonPath("$[?(@.nombre == 'Alitas de prueba')].variantes[*]", hasSize(2)))
+                .andExpect(jsonPath("$[?(@.nombre == 'Boneless de prueba')].variantes[*]", hasSize(1)));
+    }
+
+    private Platillo conVariantes(String nombre, Categoria categoria) {
+        Platillo platillo = new Platillo();
+        platillo.setNombre(nombre);
+        platillo.setCategoria(categoria);
+        platillo.setEstacion(Estacion.P2);
+        platillo.setActivo(true);
+        return platilloRepository.save(platillo);
+    }
+
+    private void unaVariante(Platillo platillo, String nombre, String precio, int ordenIndex) {
+        Variante variante = new Variante();
+        variante.setPlatillo(platillo);
+        variante.setNombre(nombre);
+        variante.setPrecio(new BigDecimal(precio));
+        variante.setOrdenIndex(ordenIndex);
+        varianteRepository.save(variante);
     }
 
     @Test

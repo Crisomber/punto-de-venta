@@ -320,6 +320,11 @@ body.app {
     font-family: inherit;
 }
 
+.boton-peligro {
+    color: var(--color-error);
+    border-color: var(--color-error);
+}
+
 .boton-primario:disabled, .boton-secundario:disabled {
     opacity: .6;
     cursor: default;

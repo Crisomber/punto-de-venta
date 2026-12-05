@@ -9,6 +9,8 @@ public interface VarianteRepository extends JpaRepository<Variante, UUID> {
 
     List<Variante> findByPlatilloIdOrderByOrdenIndexAsc(UUID platilloId);
 
+    List<Variante> findAllByOrderByOrdenIndexAsc();
+
     void deleteByPlatilloId(UUID platilloId);
 
 }

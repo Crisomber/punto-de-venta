@@ -23,9 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -107,8 +107,12 @@ public class PlatilloController {
 
     @GetMapping
     public List<PlatilloResponse> listarPlatillos() {
+        Map<UUID, List<VarianteResponse>> variantesPorPlatillo = varianteRepository.findAllByOrderByOrdenIndexAsc()
+                .stream()
+                .collect(Collectors.groupingBy(v -> v.getPlatillo().getId(),
+                        Collectors.mapping(this::toVarianteResponse, Collectors.toList())));
         return platilloRepository.findAll().stream()
-                .map(this::toResponse)
+                .map(platillo -> toResponse(platillo, variantesPorPlatillo.getOrDefault(platillo.getId(), List.of())))
                 .toList();
     }
 
@@ -234,13 +238,21 @@ public class PlatilloController {
     }
 
     private PlatilloResponse toResponse(Platillo platillo) {
+        List<VarianteResponse> variantes = varianteRepository.findByPlatilloIdOrderByOrdenIndexAsc(platillo.getId())
+                .stream()
+                .map(this::toVarianteResponse)
+                .toList();
+        return toResponse(platillo, variantes);
+    }
+
+    private VarianteResponse toVarianteResponse(Variante variante) {
+        return new VarianteResponse(variante.getId(), variante.getNombre(), variante.getPrecio());
+    }
+
+    private PlatilloResponse toResponse(Platillo platillo, List<VarianteResponse> variantes) {
         Set<UUID> modificadorIds = platillo.getModificadores().stream()
                 .map(Modificador::getId)
                 .collect(Collectors.toSet());
-        List<VarianteResponse> variantes = varianteRepository.findByPlatilloIdOrderByOrdenIndexAsc(platillo.getId())
-                .stream()
-                .map(v -> new VarianteResponse(v.getId(), v.getNombre(), v.getPrecio()))
-                .collect(Collectors.toCollection(ArrayList::new));
         return new PlatilloResponse(platillo.getId(), platillo.getNombre(), platillo.getDescripcion(),
                 platillo.getImagenUrl(), platillo.getPrecio(), platillo.getCategoria().getId(),
                 platillo.getCategoria().getNombre(), platillo.getEstacion(), modificadorIds, platillo.isActivo(),

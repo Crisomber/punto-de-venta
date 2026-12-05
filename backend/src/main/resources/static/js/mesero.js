@@ -31,6 +31,8 @@ async function iniciar() {
         conBotonCargando(document.getElementById('btn-enviar'), enviarOrden));
     document.getElementById('btn-cerrar').addEventListener('click', () =>
         conBotonCargando(document.getElementById('btn-cerrar'), cerrarCuenta));
+    document.getElementById('btn-cancelar-orden').addEventListener('click', () =>
+        conBotonCargando(document.getElementById('btn-cancelar-orden'), cancelarOrden));
 
     document.getElementById('modal-platillo-cerrar').addEventListener('click', cerrarModal);
     document.getElementById('modal-platillo').addEventListener('click', (evento) => {
@@ -455,6 +457,7 @@ function renderOrden(orden) {
     document.getElementById('bloque-pendiente').classList.toggle('oculto', !puedeAgregar);
     document.getElementById('btn-enviar').classList.toggle('oculto', orden.estado !== 'ABIERTA');
     document.getElementById('btn-cerrar').classList.toggle('oculto', orden.estado !== 'ENVIADA');
+    document.getElementById('btn-cancelar-orden').classList.toggle('oculto', orden.estado !== 'ABIERTA');
 }
 
 async function enviarOrden() {
@@ -473,6 +476,20 @@ async function cerrarCuenta() {
     error.textContent = '';
     try {
         await apiPostAuth('/api/ordenes/' + ordenActualId + '/cerrar');
+        await mostrarVistaMesas();
+    } catch (e) {
+        error.textContent = e.message;
+    }
+}
+
+async function cancelarOrden() {
+    if (!confirm('¿Cancelar esta orden? Se borrará junto con sus platillos y no se puede deshacer.')) {
+        return;
+    }
+    const error = document.getElementById('error-orden');
+    error.textContent = '';
+    try {
+        await apiDeleteAuth('/api/ordenes/' + ordenActualId);
         await mostrarVistaMesas();
     } catch (e) {
         error.textContent = e.message;

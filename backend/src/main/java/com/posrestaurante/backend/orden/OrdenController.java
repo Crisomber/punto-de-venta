@@ -24,6 +24,7 @@ import com.posrestaurante.backend.usuario.UsuarioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -229,8 +230,15 @@ public class OrdenController {
         List<Orden> ordenes = estados == null || estados.isEmpty()
                 ? ordenRepository.findAll()
                 : ordenRepository.findByEstadoIn(estados);
+        if (ordenes.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, List<OrdenItemResponse>> itemsPorOrden = ordenItemRepository
+                .findByOrden_IdIn(ordenes.stream().map(Orden::getId).toList()).stream()
+                .collect(Collectors.groupingBy(item -> item.getOrden().getId(),
+                        Collectors.mapping(this::toItemResponse, Collectors.toList())));
         return ordenes.stream()
-                .map(orden -> toResponse(orden, obtenerItems(orden)))
+                .map(orden -> toResponse(orden, itemsPorOrden.getOrDefault(orden.getId(), List.of())))
                 .toList();
     }
 
@@ -252,6 +260,24 @@ public class OrdenController {
         orden.setFechaCierre(Instant.now());
         ordenRepository.save(orden);
         return toResponse(orden, obtenerItems(orden));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelarOrden(@PathVariable UUID id) {
+        Orden orden = ordenRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (orden.getEstado() != EstadoOrden.ABIERTA) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "solo se puede cancelar una orden que aun no se envia a cocina");
+        }
+        ordenItemRepository.deleteAll(ordenItemRepository.findByOrden(orden));
+        Mesa mesa = orden.getMesa();
+        if (mesa != null) {
+            mesa.setEstado(EstadoMesa.LIBRE);
+            mesaRepository.save(mesa);
+        }
+        ordenRepository.delete(orden);
     }
 
     @PatchMapping("/items/{id}/estado")
