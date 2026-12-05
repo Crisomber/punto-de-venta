@@ -9,4 +9,6 @@ public interface OrdenRepository extends JpaRepository<Orden, UUID> {
 
     List<Orden> findByEstado(EstadoOrden estado);
 
+    List<Orden> findByEstadoIn(List<EstadoOrden> estados);
+
 }
