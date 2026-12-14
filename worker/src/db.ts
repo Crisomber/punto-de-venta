@@ -20,3 +20,10 @@ export function crearSql(env: Env) {
 }
 
 export type Sql = ReturnType<typeof crearSql>;
+
+// bcrypt se calcula en Postgres (pgcrypto) y no en el Worker: cada hash cuesta decenas de ms de CPU,
+// mas que los 10 ms por peticion del plan gratis de Workers. Genera hashes $2a$ compatibles con Spring.
+export const coincideHash = (sql: Sql, valor: string | null, columna: 'pin_hash' | 'password_hash') =>
+  sql`coalesce(${sql(columna)} = crypt(${valor}::text, ${sql(columna)}), false)`;
+
+export const nuevoHash = (sql: Sql, valor: string) => sql`crypt(${valor}::text, gen_salt('bf', 10))`;

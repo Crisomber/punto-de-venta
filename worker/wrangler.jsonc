@@ -6,17 +6,16 @@
   "compatibility_flags": ["nodejs_compat"],
   // Corre el Worker cerca de Supabase (Virginia): cada peticion hace varias consultas seguidas.
   "placement": { "mode": "smart" },
-  "assets": {
-    "directory": "../backend/src/main/resources/static",
-    "binding": "ASSETS",
-    "html_handling": "none",
-    "run_worker_first": ["/api/*", "/actuator/*"]
+  // El frontend (backend/src/main/resources/static) va empaquetado dentro del Worker.
+  "build": {
+    "command": "node scripts/empaquetar-estaticos.mjs",
+    "watch_dir": "../backend/src/main/resources/static"
   },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      // Reemplazar con el id que imprime `npx wrangler hyperdrive create` (ver DESPLIEGUE.md).
-      "id": "00000000000000000000000000000000"
+      // punto-de-venta-db: Supabase via Session pooler, con la cache desactivada (ver DESPLIEGUE.md).
+      "id": "88bc1de4262244349ef3dd3747549fd2"
     }
   ],
   "vars": {
