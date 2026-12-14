@@ -4,6 +4,7 @@ import type { AppEnv } from './tipos';
 import { crearSql } from './db';
 import { HttpError, cuerpoError } from './errores';
 import { leerUsuario, reglaPara } from './seguridad';
+import { servirEstatico } from './estaticos';
 import { auth } from './rutas/auth';
 import { usuarios } from './rutas/usuarios';
 import { categorias, mesas, modificadores } from './rutas/catalogo';
@@ -56,8 +57,8 @@ app.route('/api/tickets', tickets);
 app.route('/api/caja', caja);
 app.route('/api/reportes', reportes);
 
-// Los .html, .css, .js e imagenes los sirve Workers Assets sin pasar por aqui; solo falta la raiz.
-app.get('/', (c) => c.env.ASSETS.fetch(new URL('/index.html', c.req.url)));
+// Paginas, estilos, scripts e imagenes del frontend.
+app.get('*', (c) => servirEstatico(c) ?? c.notFound());
 
 app.notFound((c) => c.json(cuerpoError(404, '', c.req.path), 404));
 

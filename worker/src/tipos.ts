@@ -14,7 +14,6 @@ export const METODOS_PAGO = ['EFECTIVO', 'TARJETA'] as const;
 
 export interface Env {
   HYPERDRIVE: Hyperdrive;
-  ASSETS: Fetcher;
   JWT_SECRET: string;
   JWT_EXPIRATION_MINUTES: string;
 }

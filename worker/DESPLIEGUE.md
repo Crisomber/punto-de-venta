@@ -1,75 +1,88 @@
 # Backend en Cloudflare Workers
 
 Esta carpeta es la misma API REST de `backend/` (Spring Boot) reescrita como un Cloudflare Worker en TypeScript.
-El Worker sirve también el frontend (`backend/src/main/resources/static`), así que una sola URL reemplaza al servicio de Render.
+El Worker también sirve el frontend (`backend/src/main/resources/static`), así que una sola URL reemplaza al servicio de Render.
+
+**En producción:** https://punto-de-venta.crismainvalogonzma.workers.dev
 
 - **Por qué:** un Worker no se "duerme" como el plan gratis de Render; responde al instante, sin pantalla de carga.
-- **Base de datos:** sigue siendo la misma de Supabase. El Worker se conecta a través de **Hyperdrive**, que mantiene las conexiones abiertas cerca de la base.
+- **Base de datos:** la misma de Supabase. El Worker se conecta a través de **Hyperdrive**, que mantiene las conexiones abiertas cerca de la base.
 - **Frontend:** no cambia nada. Rutas, permisos por rol, validaciones y mensajes de error son los mismos que en Spring Boot.
+- **Plan gratis de Workers:** alcanza. Los PIN y contraseñas se verifican con bcrypt *dentro de Postgres* (extensión `pgcrypto`),
+  así el Worker gasta pocos milisegundos de CPU por petición (el plan gratis da 10 ms). Los hashes son `$2a$`, compatibles con Spring.
 
 | Archivo | Qué hace |
 | --- | --- |
 | `src/index.ts` | Arranque: seguridad por rol (igual que `SecurityConfig`), conexión a la base por petición, errores en el mismo JSON que Spring |
 | `src/seguridad.ts` | JWT (HS256) y la tabla de permisos por ruta |
 | `src/rutas/*.ts` | Un archivo por controlador de Spring (`auth`, `usuarios`, `catalogo`, `platillos`, `ordenes`, `tickets`, `caja`, `reportes`) |
+| `src/estaticos.ts` | Sirve las páginas, estilos, scripts y fotos del frontend |
+| `scripts/empaquetar-estaticos.mjs` | Mete el frontend dentro del Worker como módulos `.txt`/`.bin` en `src/estaticos/` más el índice `src/estaticos.generado.ts` (wrangler lo corre solo antes de `deploy` y `dev`) |
 | `test/api.test.ts` | Pruebas de caja negra que se corren contra cualquiera de los dos backends |
 
-## Publicarlo (una sola vez)
+## Cómo está configurado
 
-Necesitas una cuenta de Cloudflare con el plan **Workers Paid (5 USD al mes)**. El plan gratis solo da 10 ms de CPU por petición,
-y comprobar un PIN o una contraseña con bcrypt (como los guarda el sistema) tarda más que eso.
+| Pieza | Valor |
+| --- | --- |
+| Worker | `punto-de-venta` (cuenta de Cloudflare de Cris), plan gratis |
+| Hyperdrive | `punto-de-venta-db`, id `88bc1de4262244349ef3dd3747549fd2`, **caché desactivada**, máximo 10 conexiones a Supabase |
+| Conexión a Supabase | Session pooler `aws-1-us-east-1.pooler.supabase.com:5432`, usuario `pos_worker.dvxqlcwxxaevuteglymy` |
+| Usuario `pos_worker` | Rol de Postgres solo para el Worker: lee y escribe las 13 tablas del POS y usa `crypt`/`gen_salt`; no es superusuario |
+| Secreto | `JWT_SECRET` (firma las sesiones; se guarda en Cloudflare, no en el repositorio) |
 
-1. Instalar dependencias e iniciar sesión en Cloudflare:
+El frontend va empaquetado dentro del Worker en lugar de usar Workers Assets: la subida de Assets necesita un token
+temporal que el proxy del entorno donde se publicó no deja pasar. Para que quepa holgado en el límite de 3 MB del plan
+gratis, las fotos del menú están a 480 px de ancho (se muestran a ~240 px).
 
-   ```bash
-   cd worker
-   npm install
-   npx wrangler login
-   ```
+Límites del plan gratis que conviene tener en mente: 100,000 peticiones al día en Workers (un día normal del restaurante
+usa una fracción) y, en Supabase gratis, la base se pausa sola si pasa una semana sin uso (se reactiva desde el panel de Supabase).
 
-2. En Supabase: **Connect → Session pooler**, copia la cadena de conexión (puerto 5432) y pon tu contraseña de la base en ella.
-   No uses la de "Transaction pooler" (puerto 6543).
+## Publicar cambios
 
-3. Crear el Hyperdrive **con la caché desactivada** (si no, las pantallas podrían mostrar órdenes con hasta un minuto de atraso):
+```bash
+cd worker
+npm install
+npx wrangler login     # la primera vez, abre el navegador para entrar a Cloudflare
+npm run deploy
+```
 
-   ```bash
-   npx wrangler hyperdrive create punto-de-venta-db --caching-disabled \
-     --connection-string="postgres://postgres.<proyecto>:<contraseña>@<host-del-pooler>:5432/postgres"
-   ```
+Se puede conectar el repositorio en Cloudflare → Workers → `punto-de-venta` → Settings → Builds
+(carpeta raíz `worker`) para que se publique solo con cada merge a `main`, como hacía Render.
 
-   Copia el `id` que imprime y reemplaza el `00000000000000000000000000000000` de `wrangler.jsonc`.
+Las migraciones siguen en `backend/src/main/resources/db/migration` (Flyway). El Worker no las aplica:
+si se agrega una, hay que correrla en Supabase (SQL Editor). Si una migración crea una tabla nueva,
+hay que darle permisos a `pos_worker`:
 
-4. Guardar el secreto para firmar las sesiones (un texto largo al azar, por ejemplo el resultado de `openssl rand -base64 48`):
+```sql
+grant select, insert, update, delete on <tabla_nueva> to pos_worker;
+```
 
-   ```bash
-   npx wrangler secret put JWT_SECRET
-   ```
+### Cambiar la contraseña de `pos_worker`
 
-5. Publicar:
+```sql
+alter role pos_worker password '<nueva>';   -- en el SQL Editor de Supabase
+```
 
-   ```bash
-   npm run deploy
-   ```
+```bash
+npx wrangler hyperdrive update 88bc1de4262244349ef3dd3747549fd2 \
+  --connection-string="postgres://pos_worker.dvxqlcwxxaevuteglymy:<nueva>@aws-1-us-east-1.pooler.supabase.com:5432/postgres"
+```
 
-   Wrangler imprime la URL (`https://punto-de-venta.<tu-subdominio>.workers.dev`). Ábrela y entra como siempre.
+### Montarlo desde cero (otra cuenta u otra base)
 
-Al cambiar de Render a Cloudflare todos tienen que volver a iniciar sesión una vez (las sesiones de Render no sirven en el Worker).
-Conviene dejar Render encendido unos días como respaldo; ambos usan la misma base, así que se pueden usar a la vez.
+1. `npx wrangler hyperdrive create punto-de-venta-db --caching-disabled --origin-connection-limit 10 --connection-string="postgres://..."`
+   con la cadena del **Session pooler** de Supabase (puerto 5432, no el Transaction pooler 6543). Sin `--caching-disabled`
+   las pantallas podrían mostrar órdenes con hasta un minuto de atraso.
+2. Poner el id que imprime en `wrangler.jsonc`.
+3. `npx wrangler secret put JWT_SECRET` con un texto largo al azar (por ejemplo `openssl rand -base64 48`).
+4. `npm run deploy`.
 
 **No corras `npm test` contra la URL de producción:** las pruebas crean usuarios, platillos y ventas de prueba.
-
-## Actualizarlo
-
-Cada cambio se publica con `npm run deploy` desde esta carpeta (o se puede conectar el repositorio en
-Cloudflare → Workers → Settings → Builds, con carpeta raíz `worker`, para que se publique solo al hacer merge a `main`).
-
-Las migraciones de la base siguen en `backend/src/main/resources/db/migration` (Flyway). El Worker no las aplica:
-si se agrega una, hay que correrla en Supabase (SQL Editor) o arrancar el backend de Spring una vez contra Supabase.
 
 ## Desarrollo local
 
 Necesita un Postgres con el esquema del proyecto. Lo más fácil es levantar uno con Docker y arrancar Spring Boot una vez
-para que Flyway cree las tablas y el usuario `admin` / `cambiame123`:
+para que Flyway cree las tablas (incluida `pgcrypto`) y el usuario `admin` / `cambiame123`:
 
 ```bash
 docker run -d --name pos-pg -e POSTGRES_USER=pos -e POSTGRES_PASSWORD=pos -e POSTGRES_DB=pos -p 5434:5432 postgres:17-alpine

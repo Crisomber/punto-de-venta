@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
-import bcrypt from 'bcryptjs';
 import { ESTACIONES, ROLES, type AppEnv } from '../tipos';
 import { falla } from '../errores';
 import { booleano, enumeracion, leerCuerpo, texto, uuidRuta } from '../entrada';
-import type { Sql } from '../db';
+import { nuevoHash, type Sql } from '../db';
 
 export const usuarios = new Hono<AppEnv>();
 
@@ -43,10 +42,10 @@ usuarios.post('/', async (c) => {
   const usuario: FilaUsuario = {
     id: crypto.randomUUID(), nombre: nombre as string, rol, estacion: esChef ? estacion : null, username: null, activo: true,
   };
-  const pinHash = await bcrypt.hash(pin, 10);
-  await c.get('sql')`
+  const sql = c.get('sql');
+  await sql`
     insert into usuario (id, nombre, rol, estacion, pin_hash, activo)
-    values (${usuario.id}, ${usuario.nombre}, ${usuario.rol}, ${usuario.estacion}, ${pinHash}, true)`;
+    values (${usuario.id}, ${usuario.nombre}, ${usuario.rol}, ${usuario.estacion}, ${nuevoHash(sql, pin)}, true)`;
   return c.json(aRespuesta(usuario), 201);
 });
 
@@ -80,15 +79,14 @@ usuarios.patch('/:id', async (c) => {
     if (usuario.rol !== 'CHEF') falla(400, 'estacion solo aplica a CHEF');
     usuario.estacion = estacion;
   }
-  let pinHash: string | null = null;
   if (pin !== null) {
     if (usuario.rol === 'DUENO') falla(400, 'dueno no usa PIN');
     if (!PIN_VALIDO.test(pin)) falla(400, 'pin debe ser de 4 digitos');
-    pinHash = await bcrypt.hash(pin, 10);
   }
   await sql`
     update usuario
-       set nombre = ${usuario.nombre}, estacion = ${usuario.estacion}, pin_hash = coalesce(${pinHash}, pin_hash)
+       set nombre = ${usuario.nombre}, estacion = ${usuario.estacion},
+           pin_hash = ${pin === null ? sql`pin_hash` : nuevoHash(sql, pin)}
      where id = ${id}`;
   return c.json(aRespuesta(usuario));
 });
