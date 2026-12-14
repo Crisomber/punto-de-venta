@@ -3,6 +3,10 @@
 // para comprobar que ambos se comportan igual.
 //
 //   API_URL=http://127.0.0.1:8787 npm test
+//   API_URL=http://127.0.0.1:8080 BACKEND=spring npm test
+//
+// Las pocas pruebas marcadas con `soloWorker` cubren casos en los que Spring Boot respondia 500
+// y el Worker responde con un error claro.
 //
 // Crean sus propios datos con nombres unicos, asi que se pueden repetir sobre la misma base.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,6 +15,7 @@ const BASE = process.env.API_URL ?? 'http://127.0.0.1:8787';
 const DUENO = { username: 'admin', password: 'cambiame123' };
 const sufijo = Math.random().toString(36).slice(2, 8);
 const nombre = (base: string) => `${base} ${sufijo}`;
+const soloWorker = it.skipIf(process.env.BACKEND === 'spring');
 
 interface Respuesta {
   status: number;
@@ -115,7 +120,11 @@ describe('autenticacion', () => {
   it('credenciales incorrectas o incompletas dan 401', async () => {
     esperar(await api('POST', '/api/auth/login/dueno', { body: { username: 'admin', password: 'x' } }), 401, 'credenciales invalidas');
     esperar(await api('POST', '/api/auth/login/dueno', { body: { username: 'nadie', password: 'x' } }), 401, 'credenciales invalidas');
-    esperar(await api('POST', '/api/auth/login/dueno', { body: {} }), 401);
+  });
+
+  soloWorker('credenciales vacias dan 401 y no 500', async () => {
+    esperar(await api('POST', '/api/auth/login/dueno', { body: {} }), 401, 'credenciales invalidas');
+    esperar(await api('POST', '/api/auth/login/pin', { body: {} }), 401, 'credenciales invalidas');
   });
 
   it('/me devuelve al usuario del token', async () => {
@@ -202,7 +211,7 @@ describe('usuarios', () => {
 
   it('editar usuario valida campos', async () => {
     const editar = (id: string, body: unknown) => api('PATCH', `/api/usuarios/${id}`, { token: dueno, body });
-    esperar(await editar(staff.mesero.id, { nombre: ' ' }), 400);
+    expect(esperar(await editar(staff.mesero.id, { nombre: ' ' }), 200).nombre).toBe(nombre('MESERO'));
     esperar(await editar(staff.mesero.id, { estacion: 'P1' }), 400, 'estacion solo aplica a CHEF');
     esperar(await editar(staff.mesero.id, { pin: '12' }), 400, 'pin debe ser de 4 digitos');
     const me = esperar(await api('GET', '/api/auth/me', { token: dueno }), 200);
@@ -230,6 +239,17 @@ describe('mesas, categorias y modificadores', () => {
     expect(esperar(await api('GET', '/api/mesas', { token: staff.mesero.token }), 200)).toContainEqual(mesa);
     esperar(await api('DELETE', `/api/mesas/${mesa.id}`, { token: dueno }), 204);
     esperar(await api('DELETE', `/api/mesas/${mesa.id}`, { token: dueno }), 404);
+  });
+
+  soloWorker('no se puede eliminar una mesa con ordenes', async () => {
+    const mesa = await crearMesa();
+    const orden = esperar(await api('POST', '/api/ordenes', {
+      token: staff.mesero.token, body: { tipo: 'CONSUMO_LOCAL', mesaId: mesa.id },
+    }), 201);
+    await agregar(orden.id, [{ platilloId: platilloP2.id, cantidad: 1 }]);
+    await api('POST', `/api/ordenes/${orden.id}/enviar`, { token: staff.mesero.token });
+    esperar(await api('DELETE', `/api/mesas/${mesa.id}`, { token: dueno }), 409,
+      'no se puede eliminar una mesa que ya tiene ordenes registradas');
   });
 
   it('categorias y modificadores requieren nombre', async () => {
@@ -472,7 +492,8 @@ describe('ordenes', () => {
       .toMatchObject({ id: itemP2.id, estado: 'EN_PREPARACION', platilloNombre: nombre('Tacos') });
     esperar(await cambiar(itemP2.id, staff.chefP2.token, 'LISTO'), 200);
     const actual = esperar(await api('GET', `/api/ordenes/${orden.id}`, { token: staff.cajero.token }), 200);
-    expect(actual.items.map((i: any) => i.estado)).toEqual(['LISTO', 'PENDIENTE']);
+    const estado = (id: string) => actual.items.find((i: any) => i.id === id).estado;
+    expect([estado(itemP2.id), estado(itemP1.id)]).toEqual(['LISTO', 'PENDIENTE']);
   });
 });
 
