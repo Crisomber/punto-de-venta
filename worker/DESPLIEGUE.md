@@ -28,6 +28,7 @@ El Worker también sirve el frontend (`backend/src/main/resources/static`), así
 | Hyperdrive | `punto-de-venta-db`, id `88bc1de4262244349ef3dd3747549fd2`, **caché desactivada**, máximo 10 conexiones a Supabase |
 | Conexión a Supabase | Session pooler `aws-1-us-east-1.pooler.supabase.com:5432`, usuario `pos_worker.dvxqlcwxxaevuteglymy` |
 | Usuario `pos_worker` | Rol de Postgres solo para el Worker: lee y escribe las 13 tablas del POS y usa `crypt`/`gen_salt`; no es superusuario |
+| RLS | Activado en todas las tablas (bloquea la Data API pública de Supabase). Cada tabla del POS tiene la política `pos_worker acceso total`; sin ella el Worker no ve ninguna fila |
 | Secreto | `JWT_SECRET` (firma las sesiones; se guarda en Cloudflare, no en el repositorio) |
 
 El frontend va empaquetado dentro del Worker en lugar de usar Workers Assets: la subida de Assets necesita un token
@@ -51,10 +52,13 @@ Se puede conectar el repositorio en Cloudflare → Workers → `punto-de-venta` 
 
 Las migraciones siguen en `backend/src/main/resources/db/migration` (Flyway). El Worker no las aplica:
 si se agrega una, hay que correrla en Supabase (SQL Editor). Si una migración crea una tabla nueva,
-hay que darle permisos a `pos_worker`:
+hay que darle permisos a `pos_worker` y, como RLS está activado, también su política
+(sin la política el Worker ve la tabla vacía: el login falla y la lista de perfiles sale en blanco):
 
 ```sql
 grant select, insert, update, delete on <tabla_nueva> to pos_worker;
+alter table <tabla_nueva> enable row level security;
+create policy "pos_worker acceso total" on <tabla_nueva> for all to pos_worker using (true) with check (true);
 ```
 
 ### Cambiar la contraseña de `pos_worker`
