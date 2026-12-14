@@ -9,6 +9,10 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      hibernate:
+        # Relaciones perezosas en lotes (IN) en vez de una consulta por fila: cada viaje Render→Supabase cuesta ~70 ms
+        default_batch_fetch_size: 100
   flyway:
     enabled: true
 server:
